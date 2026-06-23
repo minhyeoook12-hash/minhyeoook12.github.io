@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UAV Gimbal Dynamic Design Advisor</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:16px;scroll-behavior:smooth}
+body{font-family:'Segoe UI',system-ui,-apple-system,'Noto Sans KR',sans-serif;background:#EEF3FB;color:#1A202C;line-height:1.5}
+
+/* Variables */
+:root{
+  --navy:#0B2040;--blue:#1565C0;--blue-lt:#EFF6FF;
+  --border:#D8E2F0;--card:#fff;--muted:#64748B;
+  --radius:10px;--shadow:0 1px 3px rgba(11,32,64,.07),0 4px 14px rgba(11,32,64,.09);
+  --pass-c:#166534;--pass-bg:#DCFCE7;--pass-bd:#86EFAC;
+  --ok-c:#1565C0;--ok-bg:#EFF6FF;--ok-bd:#93C5FD;
+  --warn-c:#9A3412;--warn-bg:#FFF7ED;--warn-bd:#FED7AA;
+  --fail-c:#991B1B;--fail-bg:#FEF2F2;--fail-bd:#FCA5A5;
+}
+
+/* Layout */
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+section{padding:28px 0}
+section+section{border-top:1px solid var(--border)}
+
+/* Header */
+header{background:var(--navy);color:#fff;padding:32px 0 24px}
+.h-badge{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.12);border-radius:20px;padding:4px 14px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#93C5FD;width:fit-content;margin-bottom:10px}
+.h-badge::before{content:'';width:7px;height:7px;border-radius:50%;background:#4ADE80;flex-shrink:0}
+h1{font-size:clamp(20px,4vw,32px);font-weight:800;letter-spacing:-.02em}
+.h-sub{font-size:14px;color:#93C5FD;font-weight:500;margin-top:3px}
+.h-desc{font-size:13px;color:#CBD5E1;margin-top:10px;max-width:700px;line-height:1.65}
+
+/* Section labels */
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--blue);margin-bottom:4px}
+.sec-title{font-size:18px;font-weight:700;color:var(--navy);margin-bottom:16px}
+
+/* Selector cards */
+.sel-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:12px}
+.sel-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:15px;box-shadow:var(--shadow)}
+.sel-num{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.sel-name{font-size:13px;font-weight:700;color:var(--navy);margin-bottom:10px}
+.opt-wrap{display:flex;flex-direction:column;gap:5px}
+.opt{padding:7px 10px;border-radius:6px;border:1px solid var(--border);background:#F7FAFD;font-size:12px;font-weight:500;color:#374151;cursor:pointer;text-align:left;transition:all .12s;line-height:1.3}
+.opt:hover{border-color:var(--blue);color:var(--blue);background:var(--blue-lt)}
+.opt.on{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:600}
+.sel-hint{font-size:11px;color:var(--muted);margin-top:9px;line-height:1.45}
+
+/* Collapsible Advanced Values */
+.adv-toggle{
+  display:flex;align-items:center;justify-content:space-between;
+  width:100%;background:none;border:none;cursor:pointer;padding:0;
+  text-align:left;
+}
+.adv-toggle .sec-title{margin-bottom:0}
+.adv-arrow{font-size:13px;color:var(--blue);transition:transform .2s;display:inline-block;margin-left:6px}
+.adv-arrow.open{transform:rotate(180deg)}
+.adv-body{overflow:hidden;transition:max-height .25s ease,opacity .2s ease;max-height:0;opacity:0}
+.adv-body.open{max-height:600px;opacity:1}
+
+/* Param grid */
+.param-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:9px}
+.param-card{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:11px 13px}
+.param-k{font-size:11px;color:var(--muted);margin-bottom:2px}
+.param-v{font-size:14px;font-weight:700;color:var(--navy);line-height:1.2}
+.param-u{font-size:10px;font-weight:400;color:var(--muted)}
+
+/* Health cards */
+.health-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.hcard{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
+.hlabel{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.hval{font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.hsub{font-size:12px;color:var(--muted);margin-top:4px}
+.sbadge{display:inline-block;padding:5px 14px;border-radius:20px;font-size:17px;font-weight:800;letter-spacing:.04em}
+.FAIL{color:var(--fail-c);background:var(--fail-bg);border:1px solid var(--fail-bd)}
+.WARNING{color:var(--warn-c);background:var(--warn-bg);border:1px solid var(--warn-bd)}
+.ACCEPTABLE{color:var(--ok-c);background:var(--ok-bg);border:1px solid var(--ok-bd)}
+.PASS{color:var(--pass-c);background:var(--pass-bg);border:1px solid var(--pass-bd)}
+.rec{font-size:12.5px;color:#374151;line-height:1.55;border-left:3px solid var(--blue);padding-left:11px;margin-top:10px}
+.scenario-note{margin-top:12px;padding:10px 14px;border-radius:8px;background:#F0F5FF;border:1px solid #C7D9FF;font-size:12px;color:#2D4A8A;line-height:1.5}
+
+/* Frequency map */
+.fmap-wrap{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:20px 20px 14px;box-shadow:var(--shadow);overflow-x:auto}
+#fmap{width:100%;min-width:520px;display:block}
+.fmap-ann{margin-top:10px;padding:9px 14px;border-radius:7px;font-size:12.5px;font-weight:500}
+.fmap-legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;font-size:11.5px;color:var(--muted)}
+.fmap-legend span{display:flex;align-items:center;gap:5px}
+.fmap-legend svg{flex-shrink:0}
+
+/* Tables */
+.tbl-wrap{overflow-x:auto;border-radius:var(--radius);box-shadow:var(--shadow)}
+table{width:100%;border-collapse:collapse;background:var(--card);font-size:13px}
+thead th{background:var(--navy);color:#fff;padding:10px 13px;text-align:left;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
+tbody tr{border-bottom:1px solid var(--border)}
+tbody tr:last-child{border-bottom:none}
+tbody td{padding:11px 13px;vertical-align:middle}
+tbody tr:nth-child(even){background:#FAFBFE}
+.pill{display:inline-block;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:700;letter-spacing:.03em}
+.num{font-variant-numeric:tabular-nums;font-weight:600}
+
+/* Shock */
+.shock-highlight{display:flex;align-items:center;gap:16px;background:var(--blue-lt);border:1px solid #BFDBFE;border-radius:9px;padding:14px 18px;margin-bottom:14px}
+.shock-big{font-size:30px;font-weight:800;color:var(--blue);line-height:1}
+.shock-desc{font-size:12.5px;color:#2D3748;line-height:1.5}
+.shock-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:11px}
+.shock-card{background:var(--card);border:1.5px solid var(--border);border-radius:var(--radius);padding:15px;transition:border-color .15s}
+.shock-card.active{border-color:var(--blue);box-shadow:0 0 0 2px #BFDBFE}
+.shock-icon{font-size:18px;margin-bottom:6px;display:block}
+.shock-title{font-size:13px;font-weight:700;color:var(--navy);margin-bottom:4px}
+.shock-body{font-size:12px;color:var(--muted);line-height:1.45}
+
+/* Report */
+.report-box{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
+.report-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.copy-btn{padding:7px 16px;border-radius:6px;border:1px solid var(--blue);background:var(--blue-lt);color:var(--blue);font-size:12px;font-weight:600;cursor:pointer;transition:all .12s}
+.copy-btn:hover{background:var(--blue);color:#fff}
+#report-text{font-size:12.5px;line-height:1.75;color:#374151;background:#F8FAFD;border:1px solid var(--border);border-radius:6px;padding:14px;white-space:pre-wrap;word-break:keep-all}
+
+/* Footer */
+footer{background:var(--navy);color:#94A3B8;text-align:center;padding:18px;font-size:12px;margin-top:8px}
+
+/* Responsive */
+@media(max-width:650px){
+  .sel-grid{grid-template-columns:1fr 1fr}
+  .health-grid{grid-template-columns:1fr 1fr}
+  .param-grid{grid-template-columns:1fr 1fr 1fr}
+}
+@media(max-width:420px){
+  .sel-grid{grid-template-columns:1fr}
+  .health-grid{grid-template-columns:1fr}
+  .param-grid{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="h-badge">P3 Week 5 — 2DOF MDOF Analysis</div>
+    <h1>UAV Gimbal Dynamic Design Advisor</h1>
+    <div class="h-sub">2DOF Resonance &amp; Shock Protection Design Assistant</div>
+    <p class="h-desc">Extends the Week 1–4 single-DOF camera isolation design to a 2DOF body–camera coupled model. Select design conditions to instantly evaluate resonance separation from rotor/BPF frequencies and stopper shock protection performance.</p>
+  </div>
+</header>
+
+<main class="wrap">
+
+<!-- S1 -->
+<section>
+  <div class="eyebrow">Step 1</div>
+  <div class="sec-title">Easy Design Mode</div>
+  <div class="sel-grid">
+
+    <div class="sel-card">
+      <div class="sel-num">① Frame</div>
+      <div class="sel-name">UAV Frame Type</div>
+      <div class="opt-wrap">
+        <button class="opt on" data-k="frame" data-v="standard">Standard Frame</button>
+        <button class="opt" data-k="frame" data-v="reinforced">Reinforced Frame</button>
+        <button class="opt" data-k="frame" data-v="conservative">Conservative Safety Frame</button>
+      </div>
+      <p class="sel-hint">Sets k₁ (frame stiffness) → controls fn2 (body frame mode). Increasing k₁ moves fn2 away from BPF danger zone.</p>
+    </div>
+
+    <div class="sel-card">
+      <div class="sel-num">② Payload</div>
+      <div class="sel-name">Camera Payload</div>
+      <div class="opt-wrap">
+        <button class="opt" data-k="camera" data-v="light">Light Camera</button>
+        <button class="opt on" data-k="camera" data-v="standard">Standard Camera</button>
+        <button class="opt" data-k="camera" data-v="heavy">Heavy Camera</button>
+      </div>
+      <p class="sel-hint">Sets m₂ (payload mass) → shifts fn1 (camera mount isolation mode) and static deflection.</p>
+    </div>
+
+    <div class="sel-card">
+      <div class="sel-num">③ Mount</div>
+      <div class="sel-name">Isolation Mount Type</div>
+      <div class="opt-wrap">
+        <button class="opt" data-k="mount" data-v="soft">Soft Mount</button>
+        <button class="opt on" data-k="mount" data-v="recommended">Recommended Mount</button>
+        <button class="opt" data-k="mount" data-v="stiff">Stiff Mount</button>
+      </div>
+      <p class="sel-hint">Sets k₂ (mount stiffness). Recommended Mount = k₂ = 420 N/m from Week 2 optimal design.</p>
+    </div>
+
+    <div class="sel-card">
+      <div class="sel-num">④ Scenario</div>
+      <div class="sel-name">Flight Scenario</div>
+      <div class="opt-wrap">
+        <button class="opt on" data-k="scenario" data-v="normal">Normal Flight</button>
+        <button class="opt" data-k="scenario" data-v="highRPM">High RPM</button>
+        <button class="opt" data-k="scenario" data-v="windGust">Wind Gust</button>
+        <button class="opt" data-k="scenario" data-v="hardLanding">Hard Landing / Impact</button>
+        <button class="opt" data-k="scenario" data-v="lowTemp">Low Temperature</button>
+        <button class="opt" data-k="scenario" data-v="highTemp">High Temperature</button>
+      </div>
+      <p class="sel-hint">Changes RPM or k₂_eff. Temperature scenarios simulate rubber stiffening/softening effects.</p>
+    </div>
+
+    <div class="sel-card">
+      <div class="sel-num">⑤ Stopper</div>
+      <div class="sel-name">Stopper Protection Level</div>
+      <div class="opt-wrap">
+        <button class="opt" data-k="stopper" data-v="none">None</button>
+        <button class="opt" data-k="stopper" data-v="low">LOW</button>
+        <button class="opt" data-k="stopper" data-v="mid">MID</button>
+        <button class="opt on" data-k="stopper" data-v="high">HIGH</button>
+      </div>
+      <p class="sel-hint">k₃ nonlinear bump stopper (Week 4). Limits peak displacement under hard landing — does not affect BPF resonance.</p>
+    </div>
+
+  </div>
+</section>
+
+<!-- S2 -->
+<section>
+  <div class="eyebrow">Mapped Values</div>
+  <button class="adv-toggle" onclick="toggleAdv()" id="adv-btn" aria-expanded="false">
+    <span class="sec-title" style="margin-bottom:0">Advanced Values <span class="adv-arrow" id="adv-arrow">▼</span></span>
+  </button>
+  <div class="adv-body" id="adv-body">
+    <div style="padding-top:14px">
+      <div class="param-grid" id="pg"></div>
+    </div>
+  </div>
+</section>
+
+<!-- S3 -->
+<section>
+  <div class="eyebrow">Evaluation</div>
+  <div class="sec-title">Design Health</div>
+  <div class="health-grid" id="hg"></div>
+  <div class="scenario-note" id="sc-note"></div>
+</section>
+
+<!-- S4 -->
+<section>
+  <div class="eyebrow">Frequency Domain</div>
+  <div class="sec-title">Critical Frequency Map</div>
+  <div class="fmap-wrap">
+    <svg id="fmap" viewBox="0 0 800 172" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div class="fmap-ann" id="fann"></div>
+    <div class="fmap-legend">
+      <span><svg width="20" height="10"><line x1="0" y1="5" x2="20" y2="5" stroke="#1565C0" stroke-width="2"/><circle cx="10" cy="5" r="4" fill="#1565C0" stroke="#fff" stroke-width="1.5"/></svg>Natural frequency (fn1, fn2)</span>
+      <span><svg width="20" height="10"><line x1="0" y1="5" x2="20" y2="5" stroke="#777" stroke-width="1.5" stroke-dasharray="4,3"/><circle cx="10" cy="5" r="3" fill="#777" stroke="#fff" stroke-width="1.5"/></svg>Excitation frequency</span>
+      <span><svg width="20" height="10"><rect x="0" y="1" width="20" height="8" fill="#FCA5A5" opacity="0.8" rx="1"/></svg>Critical risk zone</span>
+    </div>
+  </div>
+</section>
+
+<!-- S5 -->
+<section>
+  <div class="eyebrow">Design Optimization</div>
+  <div class="sec-title">Auto Tune Recommendation</div>
+  <div class="tbl-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Case</th><th>k₁ (N/m)</th><th>fn1 (Hz)</th><th>fn2 (Hz)</th>
+          <th>Critical Pair</th><th>Sep. Ratio</th><th>Status</th><th>Design Intent</th>
+        </tr>
+      </thead>
+      <tbody id="ttbody"></tbody>
+    </table>
+  </div>
+</section>
+
+<!-- S6 -->
+<section>
+  <div class="eyebrow">Impact Analysis — Week 4 Result</div>
+  <div class="sec-title">Shock Protection Summary</div>
+  <div class="shock-highlight">
+    <div class="shock-big">−24.8%</div>
+    <div class="shock-desc">
+      <strong>Impulse peak displacement reduction with HIGH stopper (Week 4)</strong><br>
+      Linear (no stopper): 31.73 mm → HIGH k₃ stopper: 23.86 mm &nbsp;|&nbsp; k₃ = 2×10⁶ N/m³
+    </div>
+  </div>
+  <div class="shock-grid" id="shockg"></div>
+  <p style="font-size:12px;color:var(--muted);margin-top:13px">★ Note: k₃ does not shift BPF resonance frequencies. It acts purely as a displacement limiter under hard landing or impulse conditions. For resonance management, adjust k₁ (frame stiffness).</p>
+</section>
+
+<!-- S7 -->
+<section>
+  <div class="eyebrow">Design Guidance</div>
+  <div class="sec-title">Scenario Recommendation</div>
+  <div class="tbl-wrap">
+    <table>
+      <thead>
+        <tr><th>Scenario</th><th>Main Risk</th><th>Key Variables</th><th>Design Recommendation</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Normal Flight</strong></td><td>BPF resonance overlap with fn1, fn2</td><td>k₁, k₂</td><td>Verify fn1 and fn2 maintain separation ratio ≥ 1.5 from all BPF harmonics</td></tr>
+        <tr><td><strong>High RPM</strong></td><td>BPF shifts upward, may cross fn2</td><td>RPM, k₁</td><td>Use Reinforced Frame or identify RPM ranges where BPF approaches fn2</td></tr>
+        <tr><td><strong>Wind Gust</strong></td><td>Low-frequency step disturbance</td><td>k₂, ζ₂</td><td>Increase damping; verify settling time is acceptable for imaging payload</td></tr>
+        <tr><td><strong>Hard Landing</strong></td><td>Excessive transient displacement</td><td>k₃, x<sub>limit</sub></td><td>Use MID or HIGH stopper to limit peak displacement below 3 mm threshold</td></tr>
+        <tr><td><strong>Low Temperature</strong></td><td>Rubber stiffening (k₂_eff = 1.3×k₂)</td><td>k₂_eff, fn1</td><td>fn1 rises — re-verify separation from BPF; consider softer backup mount</td></tr>
+        <tr><td><strong>High Temperature</strong></td><td>Rubber softening (k₂_eff = 0.7×k₂)</td><td>k₂_eff, δ_static</td><td>fn1 drops — check static deflection increase and stopper clearance gap</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- S8 -->
+<section>
+  <div class="eyebrow">Export</div>
+  <div class="sec-title">Report Summary</div>
+  <div class="report-box">
+    <div class="report-header">
+      <span style="font-size:13px;font-weight:600;color:var(--navy)">보고서 복사용 요약 문장</span>
+      <button class="copy-btn" onclick="doCopy()">Copy Text</button>
+    </div>
+    <div id="report-text"></div>
+  </div>
+</section>
+
+</main>
+
+<footer>UAV Gimbal Dynamic Design Advisor &nbsp;|&nbsp; P3 Week 5 — 2DOF MDOF Analysis &nbsp;|&nbsp; Extends Week 1–4 SDOF &amp; Nonlinear Stopper Analysis</footer>
+
+<script>
+/* ── CONFIG ────────────────────────────────────────────────── */
+const M1=2.0, BLADE=2;
+
+const FRAMES={
+  standard:    {k1:1.8e6, label:'Standard Frame'},
+  reinforced:  {k1:3.5e6, label:'Reinforced Frame'},
+  conservative:{k1:6.2e6, label:'Conservative Safety Frame'},
+};
+const CAMERAS={
+  light:   {m2:0.15, label:'Light Camera'},
+  standard:{m2:0.20, label:'Standard Camera'},
+  heavy:   {m2:0.30, label:'Heavy Camera'},
+};
+const MOUNTS={
+  soft:       {k2:300, label:'Soft Mount'},
+  recommended:{k2:420, label:'Recommended Mount'},
+  stiff:      {k2:700, label:'Stiff Mount'},
+};
+const STOPPERS={
+  none:{k3:0,    label:'None',  icon:'○', title:'No Protection',        body:'No stopper installed. Displacement limited only by mount compliance. Highest risk under impact.'},
+  low: {k3:1e5,  label:'LOW',   icon:'◔', title:'LOW — k₃ = 1×10⁵ N/m³',body:'Minimal nonlinear stiffness. Engages only at large displacements. Suitable for minor vibration.'},
+  mid: {k3:5e5,  label:'MID',   icon:'◑', title:'MID — k₃ = 5×10⁵ N/m³',body:'Balanced protection. Moderate peak displacement reduction. Recommended for mixed scenarios.'},
+  high:{k3:2e6,  label:'HIGH',  icon:'●', title:'HIGH — k₃ = 2×10⁶ N/m³',body:'Strong limiter. Week 4: impulse peak 31.73 mm → 23.86 mm (−24.8%). Best for hard landing / inspection ops.'},
+};
+const SCENARIOS={
+  normal:     {rpm:1400,k2f:1.0,label:'Normal Flight',       note:'Standard BPF resonance evaluation. fn1 and fn2 separation from rotor/BPF is the primary check.'},
+  highRPM:    {rpm:2200,k2f:1.0,label:'High RPM',            note:'RPM = 2200 → BPF = 73.33 Hz, 2BPF = 146.67 Hz, 3BPF = 220 Hz. Higher BPF harmonics may approach fn2 — verify separation.'},
+  windGust:   {rpm:1400,k2f:1.0,label:'Wind Gust',           note:'Wind gust introduces step-type disturbance. BPF separation remains as Normal Flight. Damping ratio (ζ₂ = 0.030) and settling time are the key performance metrics.'},
+  hardLanding:{rpm:1400,k2f:1.0,label:'Hard Landing / Impact',note:'Impact scenario — stopper k₃ is the primary protective element. BPF conditions unchanged. HIGH stopper reduces impulse peak by 24.8% (Week 4 result).'},
+  lowTemp:    {rpm:1400,k2f:1.3,label:'Low Temperature',     note:'Rubber stiffening: k₂_eff = 1.3 × k₂. fn1 rises (e.g., 7.29 → ~8.31 Hz with Recommended Mount). Re-verify BPF separation under cold conditions.'},
+  highTemp:   {rpm:1400,k2f:0.7,label:'High Temperature',    note:'Rubber softening: k₂_eff = 0.7 × k₂. fn1 drops and static deflection increases. Check stopper clearance gap and δ_static = m₂g/k₂_eff.'},
+};
+const VDICT={
+  FAIL:      {c:'#991B1B',bg:'#FEF2F2',bd:'#FCA5A5',rz:'#FCA5A5'},
+  WARNING:   {c:'#9A3412',bg:'#FFF7ED',bd:'#FED7AA',rz:'#FED7AA'},
+  ACCEPTABLE:{c:'#1565C0',bg:'#EFF6FF',bd:'#93C5FD',rz:'#FDE68A'},
+  PASS:      {c:'#166534',bg:'#DCFCE7',bd:'#86EFAC',rz:'#BBF7D0'},
+};
+
+/* ── STATE ─────────────────────────────────────────────────── */
+let S={frame:'standard',camera:'standard',mount:'recommended',scenario:'normal',stopper:'high'};
+
+/* ── PHYSICS ────────────────────────────────────────────────── */
+function calcFn(k1,m2,k2e){
+  const a=M1*m2;
+  const b=-((k1+k2e)*m2+k2e*M1);
+  const c=k1*k2e;
+  const d=b*b-4*a*c;
+  const sq=Math.sqrt(Math.max(0,d));
+  return{
+    fn1:Math.sqrt(Math.max(0,(-b-sq)/(2*a)))/(2*Math.PI),
+    fn2:Math.sqrt(Math.max(0,(-b+sq)/(2*a)))/(2*Math.PI),
+  };
+}
+function sr(a,b){return Math.max(a,b)/Math.min(a,b)}
+function vdOf(r){return r<1.2?'FAIL':r<1.5?'WARNING':r<2.0?'ACCEPTABLE':'PASS'}
+
+function calc(){
+  const k1=FRAMES[S.frame].k1, m2=CAMERAS[S.camera].m2;
+  const k2b=MOUNTS[S.mount].k2, k3=STOPPERS[S.stopper].k3;
+  const cfg=SCENARIOS[S.scenario];
+  const k2e=k2b*cfg.k2f, RPM=cfg.rpm, fr=RPM/60;
+  const{fn1,fn2}=calcFn(k1,m2,k2e);
+  const excs=[
+    {label:'Rotor',  f:fr},
+    {label:'1×BPF', f:BLADE*fr},
+    {label:'2×BPF', f:2*BLADE*fr},
+    {label:'3×BPF', f:3*BLADE*fr},
+  ];
+  let minR=Infinity,cPair='',cFnV=null,cFnL='',cExc=null;
+  [[fn1,'fn1'],[fn2,'fn2']].forEach(([fv,fl])=>{
+    excs.forEach(ex=>{
+      const r=sr(fv,ex.f);
+      if(r<minR){minR=r;cPair=`${fl} vs ${ex.label}`;cFnV=fv;cFnL=fl;cExc=ex}
+    });
+  });
+  return{k1,m2,k2b,k2e,k3,RPM,fn1,fn2,excs,fr,minRatio:minR,cPair,cFnV,cFnL,cExc,verdict:vdOf(minR)};
+}
+
+/* ── FORMAT ─────────────────────────────────────────────────── */
+function f2(n){return n.toFixed(2)}
+function f3(n){return n.toFixed(3)}
+function fk(k){
+  if(!k)return'0';
+  const e=Math.floor(Math.log10(k)),m=k/Math.pow(10,e);
+  return`${(m%1<0.05?m.toFixed(0):m.toFixed(1))}×10<sup>${e}</sup>`;
+}
+function fkp(k){
+  if(!k)return'0';
+  const e=Math.floor(Math.log10(k)),m=k/Math.pow(10,e);
+  return`${(m%1<0.05?m.toFixed(0):m.toFixed(1))}×10^${e}`;
+}
+function pill(v){
+  const s=VDICT[v];
+  return`<span class="pill" style="color:${s.c};background:${s.bg};border:1px solid ${s.bd}">${v}</span>`;
+}
+function action(v,cp){
+  if(v==='PASS')return'Current design satisfies all resonance separation criteria.';
+  if(v==='ACCEPTABLE')return'Design is acceptable. For additional margin, consider upgrading to Conservative Safety Frame.';
+  if(v==='WARNING')return`${cp} separation is marginal. Consider upgrading Frame Type to Reinforced or Conservative.`;
+  return`Upgrade to Reinforced Frame (k₁ = 3.5×10⁶ N/m) for ACCEPTABLE, or Conservative Safety Frame (k₁ = 6.2×10⁶ N/m) for PASS.`;
+}
+
+/* ── RENDER: PARAMS ─────────────────────────────────────────── */
+function rParams(res){
+  const{k1,m2,k2b,k2e,k3,RPM}=res;
+  const items=[
+    ['m₁','2.0','kg'],['m₂',m2.toFixed(2),'kg'],
+    ['k₁','',''],['k₂',k2b.toFixed(0),'N/m'],
+    ['k₂_eff',k2e.toFixed(0),'N/m'],['k₃','',''],
+    ['RPM',RPM.toFixed(0),'rpm'],['ζ₁','0.020',''],
+    ['ζ₂','0.030',''],['x_limit','3.0','mm'],
+  ];
+  document.getElementById('pg').innerHTML=items.map(([k,v,u],i)=>{
+    let vhtml=v;
+    if(i===2) vhtml=`<span style="font-size:13px">${fk(k1)}</span><span class="param-u"> N/m</span>`;
+    else if(i===5) vhtml=`<span style="font-size:13px">${fk(k3)}</span><span class="param-u">${k3?' N/m³':''}</span>`;
+    else vhtml=`${v}${u?` <span class="param-u">${u}</span>`:''}`;
+    return`<div class="param-card"><div class="param-k">${k}</div><div class="param-v">${vhtml}</div></div>`;
+  }).join('');
+}
+
+/* ── RENDER: HEALTH ─────────────────────────────────────────── */
+function rHealth(res){
+  const{verdict,fn1,fn2,minRatio,cPair}=res;
+  const s=VDICT[verdict];
+  const act=action(verdict,cPair);
+  document.getElementById('hg').innerHTML=`
+    <div class="hcard" style="border-color:${s.bd}">
+      <div class="hlabel">Overall Status</div>
+      <div style="margin-top:7px"><span class="sbadge ${verdict}">${verdict}</span></div>
+      <div class="hsub" style="margin-top:8px">${SCENARIOS[S.scenario].label} · ${FRAMES[S.frame].label}</div>
+    </div>
+    <div class="hcard">
+      <div class="hlabel">fn1 — Camera Mount Mode</div>
+      <div class="hval" style="color:#1565C0">${f3(fn1)}<span style="font-size:15px;font-weight:400"> Hz</span></div>
+      <div class="hsub">1st natural frequency · isolation mode</div>
+    </div>
+    <div class="hcard">
+      <div class="hlabel">fn2 — Body Frame Mode</div>
+      <div class="hval" style="color:#1565C0">${f2(fn2)}<span style="font-size:15px;font-weight:400"> Hz</span></div>
+      <div class="hsub">2nd natural frequency · structural mode</div>
+    </div>
+    <div class="hcard">
+      <div class="hlabel">Critical Pair</div>
+      <div class="hval" style="font-size:22px;color:${s.c}">${f3(minRatio)}</div>
+      <div class="hsub">${cPair}</div>
+      <div class="rec">${act}</div>
+    </div>`;
+  document.getElementById('sc-note').textContent=SCENARIOS[S.scenario].note;
+}
+
+/* ── RENDER: FREQUENCY MAP ──────────────────────────────────── */
+function rFmap(res){
+  const{fn1,fn2,fr,excs,cFnV,cExc,minRatio,verdict}=res;
+  const W=800,H=172,BY=72,BH=16,PAD=25;
+  const allF=[fn1,fn2,...excs.map(e=>e.f)];
+  const maxF=Math.max(...allF)*1.14;
+  const fx=f=>PAD+(f/maxF)*(W-2*PAD);
+
+  const pts=[
+    {f:fn1, label:'fn1',   color:'#1565C0',above:true, type:'fn'},
+    {f:fr,  label:'Rotor', color:'#555555',above:false,type:'exc'},
+    {f:excs[1].f,label:'1×BPF',color:'#888888',above:true, type:'exc'},
+    {f:excs[2].f,label:'2×BPF',color:'#888888',above:false,type:'exc'},
+    {f:excs[3].f,label:'3×BPF',color:'#C05621',above:false,type:'exc'},
+    {f:fn2, label:'fn2',   color:'#1565C0',above:true, type:'fn'},
+  ];
+
+  let svg='';
+  // Background bar
+  svg+=`<rect x="${PAD}" y="${BY}" width="${W-2*PAD}" height="${BH}" rx="4" fill="#D8E8F4"/>`;
+
+  // Risk zone
+  if(cFnV!==null&&cExc!==null){
+    const xA=fx(cFnV),xB=fx(cExc.f);
+    const x0=Math.min(xA,xB),x1=Math.max(xA,xB);
+    const rw=Math.max(3,x1-x0);
+    const rzc=VDICT[verdict].rz;
+    svg+=`<rect x="${x0}" y="${BY}" width="${rw}" height="${BH}" fill="${rzc}" opacity="0.85" rx="2"/>`;
+  }
+
+  // Draw each point
+  pts.forEach(pt=>{
+    const x=Math.max(PAD+2,Math.min(W-PAD-2,fx(pt.f)));
+    const dr=pt.type==='fn'?5:3.5;
+    const lw=pt.type==='fn'?2:1.5;
+    const ld=pt.type==='fn'?'none':'4,3';
+    const hz=pt.f.toFixed(2)+' Hz';
+
+    if(pt.above){
+      svg+=`<line x1="${x}" y1="${BY-4}" x2="${x}" y2="${BY-27}" stroke="${pt.color}" stroke-width="${lw}" stroke-dasharray="${ld}"/>`;
+      const anch=x<PAD+45?'start':x>W-PAD-60?'end':'middle';
+      const lx=anch==='start'?Math.max(PAD,x):anch==='end'?Math.min(W-PAD,x):x;
+      svg+=`<text x="${lx}" y="${BY-30}" text-anchor="${anch}" font-size="10.5" font-weight="700" fill="${pt.color}">${pt.label}</text>`;
+      svg+=`<text x="${lx}" y="${BY-19}" text-anchor="${anch}" font-size="9.5" fill="${pt.color}">${hz}</text>`;
+    } else {
+      svg+=`<line x1="${x}" y1="${BY+BH+4}" x2="${x}" y2="${BY+BH+27}" stroke="${pt.color}" stroke-width="${lw}" stroke-dasharray="${ld}"/>`;
+      const anch=x<PAD+45?'start':x>W-PAD-60?'end':'middle';
+      const lx=anch==='start'?Math.max(PAD,x):anch==='end'?Math.min(W-PAD,x):x;
+      svg+=`<text x="${lx}" y="${BY+BH+32}" text-anchor="${anch}" font-size="10.5" font-weight="700" fill="${pt.color}">${pt.label}</text>`;
+      svg+=`<text x="${lx}" y="${BY+BH+43}" text-anchor="${anch}" font-size="9.5" fill="${pt.color}">${hz}</text>`;
+    }
+    svg+=`<circle cx="${x}" cy="${BY+BH/2}" r="${dr}" fill="${pt.color}" stroke="#fff" stroke-width="1.5"/>`;
+  });
+
+  // Axis
+  svg+=`<line x1="${PAD}" y1="${BY+BH+60}" x2="${W-PAD}" y2="${BY+BH+60}" stroke="#C5D0E0" stroke-width="0.8"/>`;
+  const nT=6;
+  for(let i=0;i<=nT;i++){
+    const f=maxF*i/nT,x=fx(f);
+    svg+=`<line x1="${x}" y1="${BY+BH+60}" x2="${x}" y2="${BY+BH+65}" stroke="#C5D0E0" stroke-width="0.8"/>`;
+    svg+=`<text x="${x}" y="${BY+BH+75}" text-anchor="middle" font-size="9" fill="#94A3B8">${Math.round(f)}</text>`;
+  }
+  svg+=`<text x="${W/2}" y="${H-1}" text-anchor="middle" font-size="9.5" fill="#94A3B8">Frequency (Hz)</text>`;
+
+  document.getElementById('fmap').innerHTML=svg;
+
+  // Annotation
+  const ann=document.getElementById('fann');
+  const s=VDICT[verdict];
+  ann.style.background=s.bg; ann.style.border=`1px solid ${s.bd}`; ann.style.borderRadius='7px';
+  ann.style.color=s.c;
+  ann.innerHTML=`<strong>Critical Pair:</strong> ${res.cPair} &nbsp;|&nbsp; <strong>Separation Ratio:</strong> ${f3(minRatio)} &nbsp;|&nbsp; <strong>Status:</strong> ${verdict}`;
+}
+
+/* ── RENDER: AUTO TUNE ──────────────────────────────────────── */
+function rTune(res){
+  const{m2,k2e,excs}=res;
+  const cases=[
+    {lbl:'Current Design',           k1:1.8e6,intent:'Baseline — Standard Frame'},
+    {lbl:'Recommended Design',       k1:3.5e6,intent:'Balanced resonance avoidance (k₁ = 3.5×10⁶ N/m)'},
+    {lbl:'Conservative Safe Design', k1:6.2e6,intent:'Maximum safety margin (k₁ = 6.2×10⁶ N/m)'},
+  ];
+  document.getElementById('ttbody').innerHTML=cases.map(c=>{
+    const{fn1,fn2}=calcFn(c.k1,m2,k2e);
+    let minR=Infinity,cp='';
+    [[fn1,'fn1'],[fn2,'fn2']].forEach(([fv,fl])=>excs.forEach(ex=>{const r=sr(fv,ex.f);if(r<minR){minR=r;cp=`${fl} vs ${ex.label}`}}));
+    const v=vdOf(minR);
+    return`<tr>
+      <td><strong>${c.lbl}</strong></td>
+      <td class="num">${fkp(c.k1)}</td>
+      <td class="num">${fn1.toFixed(3)}</td>
+      <td class="num">${fn2.toFixed(2)}</td>
+      <td>${cp}</td>
+      <td class="num">${f3(minR)}</td>
+      <td>${pill(v)}</td>
+      <td style="font-size:12px;color:#4B5563">${c.intent}</td>
+    </tr>`;
+  }).join('');
+}
+
+/* ── RENDER: SHOCK ──────────────────────────────────────────── */
+function rShock(stopper){
+  document.getElementById('shockg').innerHTML=Object.entries(STOPPERS).map(([k,v])=>`
+    <div class="shock-card${k===stopper?' active':''}">
+      <span class="shock-icon" style="color:${k===stopper?'#1565C0':'#94A3B8'}">${v.icon}</span>
+      <div class="shock-title" style="${k===stopper?'color:#1565C0':''}">${v.title}</div>
+      <div class="shock-body">${v.body}</div>
+    </div>`).join('');
+}
+
+/* ── RENDER: REPORT ─────────────────────────────────────────── */
+function rReport(res){
+  const{k1,m2,k2b,k2e,k3,fn1,fn2,minRatio,cPair,verdict,RPM}=res;
+  const scenLabel=SCENARIOS[S.scenario].label;
+  const frameLabel=FRAMES[S.frame].label;
+  const mountLabel=MOUNTS[S.mount].label;
+  const camLabel=CAMERAS[S.camera].label;
+  const stopLabel=STOPPERS[S.stopper].label;
+
+  const k2note=k2e!==k2b
+    ? `(유효 강성 k₂_eff = ${k2e.toFixed(0)} N/m — ${S.scenario==='lowTemp'?'저온에 의한 고무 경화':'고온에 의한 고무 연화'} 반영)`
+    :'';
+
+  const verdictNote={
+    FAIL:
+      `fn2(${fn2.toFixed(2)} Hz)가 ${cPair.split(' vs ')[1]}(${res.cExc?res.cExc.f.toFixed(2):'-'} Hz)에 근접하여 분리계수 ${f3(minRatio)}로 FAIL 판정된다. `+
+      `본체 프레임 강성 k₁을 3.5×10⁶ N/m(Reinforced Frame)으로 높이면 분리계수가 약 1.50 수준으로 개선되어 ACCEPTABLE 설계가 되고, `+
+      `6.2×10⁶ N/m(Conservative Safety Frame)에서는 분리계수 약 2.00으로 PASS 기준을 만족한다.`,
+    WARNING:
+      `${cPair}의 분리계수 ${f3(minRatio)}는 √2(≈1.414) 기준에는 미달하나 1.2 이상으로 경계 수준에 있다. `+
+      `Reinforced Frame 또는 Conservative Safety Frame으로 프레임을 교체하면 충분한 여유를 확보할 수 있다.`,
+    ACCEPTABLE:
+      `${cPair}의 분리계수 ${f3(minRatio)}는 허용 기준(1.5 이상)을 만족한다. `+
+      `추가적인 안전 여유가 필요하다면 Conservative Safety Frame(k₁ = 6.2×10⁶ N/m)으로 업그레이드할 수 있다.`,
+    PASS:
+      `모든 공진 분리 기준을 만족하며, ${cPair}의 분리계수 ${f3(minRatio)}로 충분한 안전 여유가 확보되었다.`,
+  }[verdict];
+
+  const k3note=k3>0
+    ? `비선형 범프 스토퍼는 ${stopLabel} 레벨(k₃ = ${fkp(k3)} N/m³)로 설정되었다. 4주차 해석 결과, HIGH 스토퍼 적용 시 불시착 충격 조건에서 최대 변위가 31.73 mm에서 23.86 mm로 24.8% 감소하는 효과가 확인되었다. 스토퍼는 BPF 공진 특성에는 영향을 주지 않으며, 충격에 의한 과도 변위를 제한하는 안전 설계 요소로 k₁·k₂와 별도로 작동한다.`
+    :`범프 스토퍼는 적용되지 않았다(None). 충격 보호가 필요한 경우 MID 또는 HIGH 스토퍼 적용을 권장한다.`;
+
+  const txt=
+`5주차 2DOF 해석 결과를 바탕으로 현재 설계의 공진 회피 성능과 충격 보호 수준을 평가하였다. 본 해석은 1~4주차에서 진행한 1DOF 방진 마운트 최적화 및 비선형 범프 스토퍼 설계를 2DOF 본체-카메라 연성 모델로 확장한 것이다.
+
+현재 설계 조건은 ${frameLabel}(k₁ = ${fkp(k1)} N/m), ${camLabel}(m₂ = ${m2.toFixed(2)} kg), ${mountLabel}(k₂ = ${k2b} N/m)${k2note?', '+k2note:''}이며, 비행 시나리오는 ${scenLabel}(RPM = ${RPM})이다.
+
+2DOF 해석 결과 1차 고유진동수 fn1 = ${fn1.toFixed(3)} Hz는 카메라 방진 마운트 지배 모드로, 1~4주차에서 설계한 방진 주파수와 일치한다. 2차 고유진동수 fn2 = ${fn2.toFixed(2)} Hz는 본체 프레임 지배 모드로, 이 값이 BPF 고조파와 충분히 분리되어 있는지가 핵심 판정 기준이다. 분석 결과 가장 위험한 임계 쌍은 ${cPair}이며, 분리계수 ${f3(minRatio)}로 현재 설계는 ${verdict}로 판정된다. ${verdictNote}
+
+${k3note}`;
+  document.getElementById('report-text').textContent=txt;
+}
+
+/* ── TOGGLE ADVANCED ────────────────────────────────────────── */
+function toggleAdv(){
+  const body=document.getElementById('adv-body');
+  const arrow=document.getElementById('adv-arrow');
+  const btn=document.getElementById('adv-btn');
+  const isOpen=body.classList.contains('open');
+  body.classList.toggle('open',!isOpen);
+  arrow.classList.toggle('open',!isOpen);
+  btn.setAttribute('aria-expanded',String(!isOpen));
+}
+
+/* ── MAIN RENDER ────────────────────────────────────────────── */
+function render(){
+  const res=calc();
+  rParams(res); rHealth(res); rFmap(res); rTune(res); rShock(S.stopper); rReport(res);
+}
+
+/* ── EVENTS ─────────────────────────────────────────────────── */
+document.querySelectorAll('.opt').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    btn.closest('.opt-wrap').querySelectorAll('.opt').forEach(b=>b.classList.remove('on'));
+    btn.classList.add('on');
+    S[btn.dataset.k]=btn.dataset.v;
+    render();
+  });
+});
+
+function doCopy(){
+  const txt=document.getElementById('report-text').textContent;
+  if(navigator.clipboard){
+    navigator.clipboard.writeText(txt).then(()=>{
+      const b=document.querySelector('.copy-btn');
+      b.textContent='Copied!'; setTimeout(()=>b.textContent='Copy Text',2000);
+    });
+  } else {
+    const ta=document.createElement('textarea');
+    ta.value=txt; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); document.body.removeChild(ta);
+  }
+}
+
+render();
+</script>
+</body>
+</html>
